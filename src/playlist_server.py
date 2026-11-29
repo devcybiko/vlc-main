@@ -58,9 +58,10 @@ class VlcPlaylist(Application):
 
     def _broadcast_sync(self, secs: float):
         """Send "sync <video name> <secs.nn>" to all connected clients"""
-        print(f"Broadcasting sync: {secs}")
-        if self.tcp_server is None:
+        if self.schedule_manager.is_default():
+            print("... skipping Brodacast sync because default video is playing")
             return
+        print(f"Broadcasting sync: {secs}")
         video = self.vlc_player.current_video
         if not video:
             return
@@ -69,8 +70,6 @@ class VlcPlaylist(Application):
 
     def _send_periodic_sync(self):
         """Broadcast the current video position every schedule.sync_secs"""
-        if self.tcp_server is None:
-            return
         sync_secs = self.config.schedule.sync_secs
         now = time.time()
         if now - self._last_sync_time >= sync_secs:
@@ -148,9 +147,5 @@ class VlcPlaylist(Application):
         self.tcp_server.stop()                
         self.logger.info("VLC Playlist Server stopped")
 
-def main():
-    """Main entry point"""
-    VlcPlaylist().run()
-
 if __name__ == "__main__":
-    main()
+    VlcPlaylist().run()

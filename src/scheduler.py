@@ -30,6 +30,13 @@ class ScheduleManager:
         self.end_time = self.parse_hhmm(config.schedule.end)
         self.logger = logging.getLogger(self.__class__.__name__)
 
+    def is_default(self) -> bool:
+        if self.current_index < 0:
+            return True
+        if self.videos[self.current_index] == self.default_video:
+            return True
+        return False
+
     @staticmethod
     def parse_hhmm(value: Optional[str]) -> Optional[time]:
         """Parse an 'HH:MM' string; returns None when absent or invalid"""
