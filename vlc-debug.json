@@ -2,9 +2,9 @@
   "player": {
     "name": "vlc-playlist-controller-server",
     "video_directory": "/Users/greg/videos",
-    "default_video": "charlie-brown-thanksgiving.mp4",
-    "startup_time": "13:07",
-    "shutdown_time": "02:00"
+    "default_video": "default.mp4",
+    "startup_time": "17:07",
+    "shutdown_time": "18:02"
   },
   "vlc": {
     "executable": "cvlc",
@@ -14,7 +14,6 @@
       "--aout=alsa",
       "--alsa-audio-device=hdmi:CARD=vc4hdmi,DEV=0",
       "--fullscreen",
-      "--play-and-exit"
     ]
   },
   "mac_vlc": {
@@ -23,7 +22,6 @@
       "--aout=auhal",
       "--auhal-audio-device=MacBook Air Speakers",
       "--fullscreen",
-      "--play-and-exit"
     ]
   },
   "schedule": {
@@ -34,8 +32,8 @@
       "pe4.mp4",
       "pe5.mp4"
     ],
-    "start": "13:08",
-    "end": "13:09",
+    "start": "17:33",
+    "end": "18:01",
     "sync_secs": 15,
     "sync_delta": 1
   },

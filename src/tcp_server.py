@@ -149,8 +149,7 @@ class TcpServer:
 if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO)
     server = TcpServer()
-    server.register_message_handler('identify', lambda args, sock:
-                                    print(f"Client identified: {args}"))
+    server.register_message_handler('identify', lambda args, sock: print(f"Client identified: {args}"))
     server.start()
     try:
         while True:

@@ -4,6 +4,7 @@ VLC Playlist Server for Raspberry Pi
 Based on the requirements in GOALS.md
 """
 import argparse
+from asyncio import subprocess
 import os
 import signal
 import sys
@@ -24,11 +25,9 @@ class VlcPlaylist(Application):
             vlc_config = self.config.mac_vlc
         self.vlc_player = VlcPlayer(self.config.player.video_directory, vlc_config)
         self.schedule_manager = ScheduleManager(self.config)
-        self.current_video = None
         self.running = False
         self.tcp_server = None
         self._last_sync_time: float = 0.0
-        self.sync_delta = float(self.config.schedule.sync_delta)
         self.startup_time = self.schedule_manager.parse_hhmm(self.config.player.startup_time)
         self.shutdown_time = self.schedule_manager.parse_hhmm(self.config.player.shutdown_time)
         
@@ -42,27 +41,12 @@ class VlcPlaylist(Application):
         """Handle "identify <client-id>" from a newly connected client"""
         self.logger.info(f"Client identified: {args}")
      
-    def _local_now(self):
-        """Current time in the system's local timezone"""
-        return datetime.now().astimezone()
-
-    def _start_current_video(self, start_time: float = 0.0):
-        """Start a video and track playback state; returns True on success"""
-        if not self.current_video:
-            return False
-        if self.vlc_player.start_video(self.current_video, start_time=start_time):
-            self._broadcast_sync(0.0)
-            return True
-        self.logger.error(f"Failed to start video: {self.current_video}")
-        return False
-
     def _broadcast_sync(self, secs: float):
         """Send "sync <video name> <secs.nn>" to all connected clients"""
         # if self.schedule_manager.is_default():
         #     print("... skipping Brodacast sync because default video is playing")
         #     return
-        print(f"Broadcasting sync: {secs}")
-        video = self.vlc_player.current_video
+        video = self.vlc_player.current_video()
         if not video:
             return
         label = "0.0" if secs == 0.0 else f"{secs:.2f}"
@@ -76,19 +60,6 @@ class VlcPlaylist(Application):
             self._last_sync_time = now
             curr_time = self.vlc_player.get_time()
             self._broadcast_sync(curr_time)
-
-    def _is_playing_scheduled(self) -> bool:
-        """Whether the currently playing file is one of the scheduled videos"""
-        current = self.vlc_player.current_video
-        if not current:
-            return False
-        return os.path.basename(current) in self.schedule_manager.videos
-
-    def _advance_video(self):
-        """Advance to the next scheduled video after one ends"""
-        self.current_video = self.schedule_manager.next_video(self._local_now())
-        self.logger.info(f"Starting next video: {self.current_video}")
-        self._start_current_video()
 
     def _start_tcp_server(self):
         """Start the TCP server to accept client connections"""
@@ -109,6 +80,35 @@ class VlcPlaylist(Application):
         self.logger.info(f"Received signal {signum}, shutting down...")
         self.stop()
 
+    def _fill_playlist_with_correct_videos(self):
+        if self.schedule_manager.in_window(self.startup_time, self.shutdown_time):
+            # we should be playing some videos
+            if self.schedule_manager.in_window():
+                # we should be playing playlist videos
+                current = self.vlc_player.current_video()
+                if current not in self.schedule_manager.videos:
+                    # we aren't playing the right videos
+                    self.vlc_player.stop()
+                    self.vlc_player.clear()
+                    for video in self.schedule_manager.videos:
+                        self.vlc_player.enqueue(video)
+                    self.vlc_player.play()
+                else:
+                    # we are already playing the right videos
+                    pass
+            else:
+                # play default video
+                current = self.vlc_player.current_video()
+                if current != self.schedule_manager.default_video:
+                    # play default video
+                    self.vlc_player.stop()
+                    self.vlc_player.clear()
+                    self.vlc_player.enqueue(self.schedule_manager.default_video) 
+                    self.vlc_player.play()
+                else:
+                    # already playing default
+                    pass
+
     def start(self):
         """Start the playlist server"""
         self.logger.info("Starting VLC Playlist Server")            
@@ -118,25 +118,18 @@ class VlcPlaylist(Application):
         # Register signal handlers for graceful shutdown
         signal.signal(signal.SIGTERM, self._sig_term_handler)
         signal.signal(signal.SIGINT, self._sig_term_handler)
-            
+
+        self.vlc_player.start()
+
     def run(self):
         """Main execution loop"""
         self.start()
         while self.running:
-            if not self.schedule_manager.in_window(self._local_now(), self.startup_time, self.shutdown_time):
-                self.logger.info("Outside of startup/shutdown window")
-                if self.vlc_player.is_running():
-                    self.vlc_player.stop_video()
-                time.sleep(1)
-                continue
-            if not self.vlc_player.is_running():
-                # The current video ended - start the next one
-                self._advance_video()
+            if not self.schedule_manager.in_window(self.startup_time, self.shutdown_time):
+                self.logger.info(f"Outside window {self.startup_time} - {self.shutdown_time}")
+                self.vlc_player.stop()
             else:
-                scheduled_video = self.schedule_manager.get_current_video(self._local_now())
-                if scheduled_video != self.current_video:
-                    ## we've moved from the scheduled videos to the default video, or vice versa
-                    self._advance_video()
+                self._fill_playlist_with_correct_videos()
             self._send_periodic_sync()
             time.sleep(1)
             

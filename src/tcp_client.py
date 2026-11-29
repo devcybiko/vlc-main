@@ -37,14 +37,11 @@ class TcpClient:
     def connect(self, retry: bool = False):
         """Connect to the parent server"""
         if not retry and self.connected:
-            print("...Already connected")
             return True
         else:
             self.connected = False
-        print("...Connecting")
         if self.socket:
             try:
-                print("...Closing old socket")
                 self.socket.close()
             except:
                 pass

@@ -59,14 +59,17 @@ class ScheduleManager:
             return dt.time()
         return dt.astimezone().time()
 
-    def in_window(self, dt: datetime, start_time=None, end_time=None) -> bool:
-        """Whether dt falls inside the schedule's start/end window"""
-        t = self.local_time(dt)
+    def in_window(self, start_time: time =None, end_time: time =None) -> bool:
+        """Whether now falls inside the schedule's start/end window"""
+        t = datetime.now().time()
         start_time = start_time or self.start_time
         end_time = end_time or self.end_time
+        result = False
         if start_time <= end_time:
-            return start_time <= t < end_time
-        return t >= start_time or t < end_time
+            result = start_time <= t < end_time
+        else:
+            result = t >= start_time or t < end_time
+        return result
 
     def get_current_video(self, dt: datetime) -> Optional[str]:
         """Video that should be playing at dt, cycling through self.videos by index"""
