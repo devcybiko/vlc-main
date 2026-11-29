@@ -62,6 +62,7 @@ class TcpClient:
                 self.logger.error(f"Retrying: {retries}/{self.max_reconnect_attempts}")
                 self.connected = False
                 time.sleep(self.reconnect_delay_secs)
+                continue
             raise RuntimeError("Max reconnect attempts reached")
 
     def disconnect(self):
