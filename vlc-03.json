@@ -3,7 +3,7 @@
     "name": "vlc-playlist-controller-server",
     "video_directory": "/Users/greg/videos",
     "default_video": "default.mp4",
-    "startup_time": "17:00",
+    "startup_time": "15:00",
     "shutdown_time": "11:59"
   },
   "vlc": {
