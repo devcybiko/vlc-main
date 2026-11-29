@@ -78,8 +78,8 @@ class VlcPlayer:
 
     def start_video(self, video_path: str, start_time: float = 0.0) -> bool:
         """Start playing a video with VLC, optionally from a timestamp"""
-        self.logger.warning(f"Starting video: {video_path}")
         self.stop_video() # stop it if it's already running
+        self.logger.warning(f"Starting video: {video_path}")
         if not os.path.isabs(video_path):
             if self._video_dir:
                 video_path = os.path.join(self._video_dir, video_path)

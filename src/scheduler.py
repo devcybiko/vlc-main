@@ -18,17 +18,20 @@ import logging
 from datetime import datetime, time
 from typing import Dict, List, Optional
 
+from munch import DefaultMunch
+
 class ScheduleManager:
-    def __init__(self, config: Dict):
+    def __init__(self, config: DefaultMunch):
         self.config = config
-        schedule = config.get('schedule') or {}
-        self.videos: List[str] = list(schedule.get('videos') or [])
-        self.start_time = self._parse_hhmm(schedule.get('start'))
-        self.end_time = self._parse_hhmm(schedule.get('end'))
+        self.current_index = -1 # NOTE: incremented by one on first invocation of next_video()
+        self.default_video = config.player.default_video
+        self.videos: List[str] = config.schedule.videos
+        self.start_time = self.parse_hhmm(config.schedule.start)
+        self.end_time = self.parse_hhmm(config.schedule.end)
         self.logger = logging.getLogger(self.__class__.__name__)
 
     @staticmethod
-    def _parse_hhmm(value: Optional[str]) -> Optional[time]:
+    def parse_hhmm(value: Optional[str]) -> Optional[time]:
         """Parse an 'HH:MM' string; returns None when absent or invalid"""
         if not value:
             return None
@@ -39,7 +42,7 @@ class ScheduleManager:
             return None
 
     @staticmethod
-    def _local_time(dt: datetime) -> time:
+    def local_time(dt: datetime) -> time:
         """dt's time-of-day in the system's local timezone
 
         Naive datetimes are already local and used as-is; aware
@@ -49,28 +52,27 @@ class ScheduleManager:
             return dt.time()
         return dt.astimezone().time()
 
-    def in_window(self, dt: datetime) -> bool:
+    def in_window(self, dt: datetime, start_time=None, end_time=None) -> bool:
         """Whether dt falls inside the schedule's start/end window"""
-        if self.start_time is None or self.end_time is None:
-            return True
-        t = self._local_time(dt)
-        if self.start_time <= self.end_time:
-            return self.start_time <= t < self.end_time
-        # Overnight window: end <= start wraps past midnight
-        return t >= self.start_time or t < self.end_time
+        t = self.local_time(dt)
+        start_time = start_time or self.start_time
+        end_time = end_time or self.end_time
+        if start_time <= end_time:
+            return start_time <= t < end_time
+        return t >= start_time or t < end_time
 
-    def get_current_video(self, dt: datetime, index: int = 0) -> Optional[str]:
+    def get_current_video(self, dt: datetime) -> Optional[str]:
         """Video that should be playing at dt, cycling through self.videos by index"""
+        current_index = self.current_index
+        result = self.default_video
         if self.in_window(dt) and self.videos:
-            return self.videos[index % len(self.videos)]
-        return self.config.get('player', {}).get('default_video')
+            result = self.videos[current_index if current_index >= 0 else 0]
+        return result
 
-    def next_video(self, dt: datetime, current_video: Optional[str]) -> Optional[str]:
+    def next_video(self, dt: datetime) -> Optional[str]:
         """The video that follows current_video in the list (wrapping around)"""
+        result = self.default_video
         if self.in_window(dt) and self.videos:
-            if current_video in self.videos:
-                idx = self.videos.index(current_video)
-            else:
-                idx = len(self.videos) - 1
-            return self.videos[(idx + 1) % len(self.videos)]
-        return self.config.get('player', {}).get('default_video')
+            self.current_index = (self.current_index + 1) % len(self.videos)
+            result = self.videos[self.current_index]
+        return result

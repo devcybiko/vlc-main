@@ -28,7 +28,6 @@ The initial implementation targets one Raspberry Pi, but its architecture should
 | FR-12 | Restart VLC if it crashes or exits unexpectedly                       | Required |
 | FR-13 | Stop the existing VLC process cleanly when switching videos           | Required |
 | FR-14 | Clean up VLC processes when the controller shuts down                 | Required |
-| FR-15 | Provide a `--dry-run` mode that evaluates scheduling without playback | Required |
 | FR-16 | Automatically start the controller when the Raspberry Pi boots        | Required |
 | FR-17 | Support multiple different video files                                | Required |
 
@@ -193,8 +192,6 @@ We'll consider the first standalone version complete when it can:
 - Exit cleanly without leaving VLC running.
 - Pass scheduling tests for midnight crossings, daylight saving time, and schedule overlaps.
 - Run automatically as a systemd service after manual testing.
-
-**Recommended implementation approach:** Build the configuration loader and pure scheduling engine first, test those using `--dry-run`, then integrate VLC process management and finally systemd startup. That gives us a reusable foundation for both `vlc-main` and `vlc-child`.
 
 ## Operations
 

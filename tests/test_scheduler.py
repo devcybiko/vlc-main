@@ -49,10 +49,10 @@ class TestScheduleManager(unittest.TestCase):
         
     def test_parse_hhmm(self):
         """Test HH:MM parsing"""
-        self.assertEqual(str(self.scheduler._parse_hhmm('08:05')), '08:05:00')
-        self.assertIsNone(self.scheduler._parse_hhmm(None))
-        self.assertIsNone(self.scheduler._parse_hhmm('garbage'))
-        self.assertIsNone(self.scheduler._parse_hhmm('25:99'))
+        self.assertEqual(str(self.scheduler.parse_hhmm('08:05')), '08:05:00')
+        self.assertIsNone(self.scheduler.parse_hhmm(None))
+        self.assertIsNone(self.scheduler.parse_hhmm('garbage'))
+        self.assertIsNone(self.scheduler.parse_hhmm('25:99'))
         
     def test_in_window_naive_datetime(self):
         """Test that naive datetimes are treated as local time"""

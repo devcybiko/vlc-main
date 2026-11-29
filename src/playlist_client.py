@@ -17,7 +17,7 @@ SYNC_DELAY = 1
 
 class VlcPlaylistClient(Application):
     def __init__(self):
-        super().__init__("VLC Playlist Controller", debug_level=15, config_json="vlc-main.json")
+        super().__init__("VLC Playlist Client", debug_level=15, config_json="vlc-main.json")
         print("Initializing VLC Playlist Client")
         vlc_config = self.config.vlc
         if self.args.mac:
@@ -28,9 +28,8 @@ class VlcPlaylistClient(Application):
         self.playing = False
         
     def _arg_parse(self, parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
-        """Add custom arguments for the VLC controller"""
+        """Add custom arguments for the VLC client"""
         super()._arg_parse(parser)
-        parser.add_argument("--dry-run", action="store_true", help="Evaluate scheduling without actual playback")
         parser.add_argument("--mac", action="store_true", help="use the mac definition of vlc")
         return parser
         
@@ -94,11 +93,11 @@ class VlcPlaylistClient(Application):
         self.running = True
             
     def stop(self):
-        """Stop the controller and clean up VLC and network resources"""
+        """Stop the client and clean up VLC and network resources"""
         self.running = False
         self.vlc_player.stop_video()                            
         self.tcp_client.disconnect()
-        self.logger.info("VLC Playlist Controller stopped")
+        self.logger.info("VLC Playlist Client stopped")
 
     def run(self):
         """Main execution loop"""

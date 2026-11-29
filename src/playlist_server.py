@@ -24,17 +24,17 @@ class VlcPlaylist(Application):
             vlc_config = self.config.mac_vlc
         self.vlc_player = VlcPlayer(self.config.player.video_directory, vlc_config)
         self.schedule_manager = ScheduleManager(self.config)
+        self.current_video = None
         self.running = False
         self.tcp_server = None
-        self.video_index = 0
-        self.playing = False
         self._last_sync_time: float = 0.0
         self.sync_delta = float(self.config.schedule.sync_delta)
+        self.startup_time = self.schedule_manager.parse_hhmm(self.config.player.startup_time)
+        self.shutdown_time = self.schedule_manager.parse_hhmm(self.config.player.shutdown_time)
         
     def _arg_parse(self, parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
-        """Add custom arguments for the VLC controller"""
+        """Add custom arguments for the VLC server"""
         super()._arg_parse(parser)
-        parser.add_argument("--dry-run", action="store_true", help="Evaluate scheduling without actual playback")
         parser.add_argument("--mac", action="store_true", help="Use Mac VLC")
         return parser
         
@@ -46,13 +46,14 @@ class VlcPlaylist(Application):
         """Current time in the system's local timezone"""
         return datetime.now().astimezone()
 
-    def _start_video_by_name(self, video_file, start_time: float = 0.0):
+    def _start_current_video(self, start_time: float = 0.0):
         """Start a video and track playback state; returns True on success"""
-        if self.vlc_player.start_video(video_file, start_time=start_time):
-            self.playing = True
+        if not self.current_video:
+            return False
+        if self.vlc_player.start_video(self.current_video, start_time=start_time):
             self._broadcast_sync(0.0)
             return True
-        self.logger.error(f"Failed to start video: {video_file}")
+        self.logger.error(f"Failed to start video: {self.current_video}")
         return False
 
     def _broadcast_sync(self, secs: float):
@@ -68,7 +69,7 @@ class VlcPlaylist(Application):
 
     def _send_periodic_sync(self):
         """Broadcast the current video position every schedule.sync_secs"""
-        if self.tcp_server is None or not self.playing:
+        if self.tcp_server is None:
             return
         sync_secs = self.config.schedule.sync_secs
         now = time.time()
@@ -77,15 +78,6 @@ class VlcPlaylist(Application):
             curr_time = self.vlc_player.get_time()
             self._broadcast_sync(curr_time)
 
-    def _start_initial_video(self):
-        """Start playback with the video that should be playing right now"""
-        video_file = self.schedule_manager.get_current_video(self._local_now(), self.video_index)
-        if not video_file:
-            self.logger.warn("No video selected - check configuration")
-            return
-        self.logger.info(f"Starting with video: {video_file}")
-        self._start_video_by_name(video_file)
-
     def _is_playing_scheduled(self) -> bool:
         """Whether the currently playing file is one of the scheduled videos"""
         current = self.vlc_player.current_video
@@ -93,29 +85,13 @@ class VlcPlaylist(Application):
             return False
         return os.path.basename(current) in self.schedule_manager.videos
 
-    def _check_window_boundary(self):
-        """Switch playback when we cross the schedule window boundary
-        At the end time the scheduled loop stops and the default video
-        plays again; at the start time the scheduled videos resume.
-        """
-        if self.schedule_manager.in_window(self._local_now()):
-            if not self._is_playing_scheduled():
-                self.logger.info("Schedule window opened - switching to scheduled video")
-                self.vlc_player.stop_video()
-                self.playing = False
-        elif self._is_playing_scheduled():
-            self.logger.info("Schedule window ended - switching to default video")
-            self.vlc_player.stop_video()
-            self.playing = False
-
     def _advance_video(self):
         """Advance to the next scheduled video after one ends"""
-        self.video_index = (self.video_index + 1) % len(self.schedule_manager.videos)
-        video_file = self.schedule_manager.get_current_video(self._local_now(), self.video_index)
-        self.logger.info(f"Starting next video: {video_file}")
-        self._start_video_by_name(video_file)
+        self.current_video = self.schedule_manager.next_video(self._local_now())
+        self.logger.info(f"Starting next video: {self.current_video}")
+        self._start_current_video()
 
-    def _start_server(self):
+    def _start_tcp_server(self):
         """Start the TCP server to accept client connections"""
         server_config = self.config.get('server', {}).get('tcp', {})
         # The config's server.tcp.host is the address clients use to reach
@@ -129,52 +105,44 @@ class VlcPlaylist(Application):
         self.tcp_server.start()
         self.logger.info("TCP server started for client connections")
 
-    def _signal_handler(self, signum, frame):
+    def _sig_term_handler(self, signum, frame):
         """Handle shutdown signals"""
         self.logger.info(f"Received signal {signum}, shutting down...")
         self.stop()
 
     def start(self):
-        """Start the playlist controller"""
+        """Start the playlist server"""
         self.logger.info("Starting VLC Playlist Server")            
         self.running = True
-        self._start_server()
-        
+        self._start_tcp_server()
+
         # Register signal handlers for graceful shutdown
-        signal.signal(signal.SIGTERM, self._signal_handler)
-        signal.signal(signal.SIGINT, self._signal_handler)
-        
-        # Initial video selection and playback
-        if self.args.dry_run:
-            self.logger.info("Dry run mode - evaluating schedule without playback")
-        else:
-            self._start_initial_video()
+        signal.signal(signal.SIGTERM, self._sig_term_handler)
+        signal.signal(signal.SIGINT, self._sig_term_handler)
             
     def run(self):
         """Main execution loop"""
         self.start()
-        try:
-            while self.running:
+        while self.running:
+            if not self.schedule_manager.in_window(self._local_now(), self.startup_time, self.shutdown_time):
+                self.logger.info("Outside of startup/shutdown window")
+                if self.vlc_player.is_running():
+                    self.vlc_player.stop_video()
                 time.sleep(1)
-                if self.args.dry_run:
-                    continue
-                if self.playing and not self.vlc_player.is_running():
-                    # The current video ended - start the next one
+                continue
+            if not self.vlc_player.is_running():
+                # The current video ended - start the next one
+                self._advance_video()
+            else:
+                scheduled_video = self.schedule_manager.get_current_video(self._local_now())
+                if scheduled_video != self.current_video:
+                    ## we've moved from the scheduled videos to the default video, or vice versa
                     self._advance_video()
-                elif not self.playing:
-                    # Nothing playing (initial start or a failed start)
-                    self._start_initial_video()
-                else:
-                    # Video still running - check for window boundary crossings
-                    self._check_window_boundary()
-                self._send_periodic_sync()
-        except KeyboardInterrupt:
-            self.logger.info("Interrupted by user")
-        finally:
-            self.stop()
+            self._send_periodic_sync()
+            time.sleep(1)
             
     def stop(self):
-        """Stop the controller and clean up VLC and network resources"""
+        """Stop the server and clean up VLC and network resources"""
         self.running = False
         self.vlc_player.stop_video()            
         self.tcp_server.stop()                

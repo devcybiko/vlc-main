@@ -86,7 +86,6 @@ class TestVlcPlaylist(VlcPlaylistTestCase):
         
         # Verify it returns the parser and adds our arguments
         self.assertIs(result, parser)
-        parser.add_argument.assert_any_call("--dry-run", action="store_true", help="Evaluate scheduling without actual playback")
         parser.add_argument.assert_any_call("--client", action="store_true", help="Run in client mode, connecting to parent server")
             
     def test_start_initial_video(self):
@@ -718,8 +717,8 @@ class TestVlcPlaylist(VlcPlaylistTestCase):
         mock_stop.assert_called_once()
 
 
-class TestVlcPlaylistDryRun(VlcPlaylistTestCase):
-    """Tests for the CLI-only --dry-run flag.
+class TestVlcPlaylistStart(VlcPlaylistTestCase):
+    """Start-up behavior tests.
 
     These exercise the real constructor, which requires a production-shaped
     (attribute-accessible) config, so the fixture is built with
@@ -739,32 +738,6 @@ class TestVlcPlaylistDryRun(VlcPlaylistTestCase):
 
         mock_start.assert_called_once()
         self.assertTrue(self.controller.running)
-
-    def test_start_dry_run_skips_initial_video(self):
-        """Test that --dry-run prevents the initial playback at startup"""
-        controller = self._build_controller([__file__, '--dry-run'], dot_access=True)
-        with patch.object(controller, '_validate_config', return_value=True), \
-             patch('playlist_controller.signal.signal'), \
-             patch.object(controller, '_start_initial_video') as mock_start:
-            controller.start()
-
-        mock_start.assert_not_called()
-        self.assertTrue(controller.running)
-
-    def test_run_dry_run_skips_playback(self):
-        """Test that dry-run mode never touches the player in the loop"""
-        controller = self._build_controller([__file__, '--dry-run'], dot_access=True)
-        with patch.object(controller, 'start'), \
-             patch.object(controller, 'stop'), \
-             patch.object(controller, 'logger'), \
-             patch.object(controller, 'vlc_player') as mock_vlc, \
-             patch('playlist_controller.time.sleep', side_effect=KeyboardInterrupt):
-            controller.running = True
-            controller.playing = False
-            controller.run()
-
-        mock_vlc.start_video.assert_not_called()
-        mock_vlc.is_running.assert_not_called()
 
 
 if __name__ == '__main__':
