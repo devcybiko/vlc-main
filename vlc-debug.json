@@ -4,7 +4,7 @@
     "video_directory": "/Users/greg/videos",
     "default_video": "default.mp4",
     "startup_time": "17:07",
-    "shutdown_time": "18:05"
+    "shutdown_time": "18:27"
   },
   "vlc": {
     "executable": "cvlc",
@@ -33,13 +33,13 @@
       "pe5.mp4"
     ],
     "start": "17:33",
-    "end": "18:04",
+    "end": "18:26",
     "sync_secs": 15,
     "sync_delta": 1
   },
   "server": {
     "tcp": {
-      "host": "vlc-00",
+      "host": "localhost",
       "port": 8080,
       "max_clients": 10
     }
