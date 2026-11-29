@@ -1,3 +1,3 @@
 #!/bin/bash
 
-uv run python ./src/playlist_controller.py
+uv run python ./src/playlist_server.py "$@"

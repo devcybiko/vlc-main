@@ -48,3 +48,10 @@ After modifying Python code:
 ## Exclusions
 
 - Do not modify ~/git/glslib or its child files and folders
+
+## Exceptions
+
+- Generally I don't like exception catching
+- I prefer that exceptions percolate up to the caller
+- In almost every case it is preferable for the app to fail a strange and horrible death than for the exception to be caught and logged or caught and rethrown.
+- So, don't invoke try/except unless we are doing explicite retries or alternative processing

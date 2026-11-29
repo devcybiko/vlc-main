@@ -8,6 +8,7 @@ import socket
 import subprocess
 from time import sleep
 from typing import Dict, List, Optional
+from munch import DefaultMunch
 
 class VlcTelnet:
     def __init__(self, host, port, password):
@@ -54,8 +55,9 @@ class VlcPlayer:
     TELNET_PORT = 1127
     TELNET_PASSWORD="password"
 
-    def __init__(self, config: Dict):
-        self.config = config
+    def __init__(self, video_directory: str, config: DefaultMunch):
+        self._video_dir = video_directory
+        self._config = config
         self.process = None
         self.current_video = None
         self.logger = logging.getLogger(self.__class__.__name__)
@@ -75,26 +77,20 @@ class VlcPlayer:
         ]
 
     def start_video(self, video_path: str, start_time: float = 0.0) -> bool:
-        """Start playing a video with VLC, optionally from a timestamp
-
-        Raises:
-            FileNotFoundError: if video_path does not exist
-
-        Relative paths are resolved against config['player']['video_directory'].
-        """
+        """Start playing a video with VLC, optionally from a timestamp"""
         self.logger.warning(f"Starting video: {video_path}")
         self.stop_video() # stop it if it's already running
         if not os.path.isabs(video_path):
-            video_dir = self.config.get('player', {}).get('video_directory', '')
-            if video_dir:
-                video_path = os.path.join(video_dir, video_path)
+            if self._video_dir:
+                video_path = os.path.join(self._video_dir, video_path)
         if not os.path.exists(video_path):
-            raise FileNotFoundError(f"Video file not found: {video_path}")
+            self.logger.error(f"Video file not found: {video_path}")
+            os._exit(1)
 
         # Build VLC command from config
-        vlc_config = self.config.get('vlc', {})
-        cmd = [vlc_config.get('executable', 'cvlc')]
-        cmd.extend(vlc_config.get('options', []))
+        vlc_config = self._config
+        cmd = [vlc_config.executable]
+        cmd.extend(vlc_config.options)
         cmd.extend(self._telnet_options())
         if start_time > 0:
             cmd.append(f"--start-time={start_time:.3f}")
@@ -103,7 +99,12 @@ class VlcPlayer:
         cmd.append(video_path)
         
         self.logger.warning(f"Starting VLC with command: {' '.join(cmd)}")
-        self.process = subprocess.Popen(cmd)
+        try:
+            self.process = subprocess.Popen(cmd)
+        except OSError as e:
+            self.logger.error(f"Failed to execute VLC ({vlc_config.executable}): {e}")
+            os._exit(1)
+        print("proc", self.process)
         self.current_video = video_path
         self.telnet = VlcTelnet(self.TELNET_HOST, self.TELNET_PORT, self.TELNET_PASSWORD)
         self.telnet.connect()

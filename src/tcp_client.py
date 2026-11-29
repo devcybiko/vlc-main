@@ -13,45 +13,59 @@ import threading
 import time
 from typing import Callable
 
+from munch import DefaultMunch
+
 class TcpClient:
-    def __init__(self, server_host: str, server_port: int, client_id: str | None = None):
+    def __init__(self, server_host: str, server_port: int, config: DefaultMunch = DefaultMunch()):
+        self.config = config
         self.server_host = server_host
         self.server_port = server_port
-        self.client_id = client_id or f"client_{int(time.time())}"
+        self.client_id = config.client_id or f"client_{int(time.time())}"
         self.socket: socket.socket | None = None
         self.running = False
         self.connected = False
         self.logger = logging.getLogger(self.__class__.__name__)
         self.message_handlers: dict[str, Callable] = {}
         self.reconnect_attempts = 0
-        self.max_reconnect_attempts = 5
-        self.reconnect_delay = 5  # seconds
+        self.max_reconnect_attempts = config.max_reconnect_attempts
+        self.reconnect_delay_secs = config.reconnect_delay_secs
 
     def register_message_handler(self, command: str, handler: Callable):
         """Register a handler for a command; called as handler(args)"""
         self.message_handlers[command] = handler
 
-    def connect(self):
+    def connect(self, retry: bool = False):
         """Connect to the parent server"""
-        if self.connected:
+        if not retry and self.connected:
+            print("...Already connected")
             return True
-
-        try:
-            self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            self.socket.connect((self.server_host, self.server_port))
-            self.connected = True
-            self.reconnect_attempts = 0
-
-            # Register with the server
-            self.send_message(f"identify {self.client_id}")
-
-            self.logger.info(f"Connected to server {self.server_host}:{self.server_port}")
-            return True
-
-        except Exception as e:
-            self.logger.error(f"Failed to connect to server {self.server_host}:{self.server_port}: {e}")
+        else:
             self.connected = False
-            return False
+        print("...Connecting")
+        if self.socket:
+            try:
+                print("...Closing old socket")
+                self.socket.close()
+            except:
+                pass
+
+        retries = 0
+        while (self.max_reconnect_attempts == 0) or (retries < self.max_reconnect_attempts):
+            try:
+                print(f"...Trying to connect try: {retries}")
+                self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                self.socket.connect((self.server_host, self.server_port))
+                self.send_message(f"identify {self.client_id}")
+                self.connected = True
+                self.logger.info(f"Connected to server {self.server_host}:{self.server_port}")
+                return True
+            except Exception as e:
+                retries += 1
+                self.logger.error(f"Failed to connect to server {self.server_host}:{self.server_port}: {e}")
+                self.logger.error(f"Retrying: {retries}/{self.max_reconnect_attempts}")
+                self.connected = False
+                time.sleep(self.reconnect_delay_secs)
+            raise RuntimeError("Max reconnect attempts reached")
 
     def disconnect(self):
         """Disconnect from the parent server"""
@@ -65,77 +79,41 @@ class TcpClient:
 
     def start_listening(self):
         """Start listening for messages from the server"""
-        if not self.connected:
-            return
-
         self.running = True
-
         def listen_loop():
             while self.running and self.connected:
-                sock = self.socket
-                if sock is None:
-                    break
-                try:
-                    data = sock.recv(1024)
-                    if not data:
-                        # Connection closed by server
-                        self.logger.info("Server connection closed")
-                        self.connected = False
-                        break
-
-                    text = data.decode('utf-8', errors='replace')
-                    for line in text.splitlines():
-                        line = line.strip()
-                        if not line:
-                            continue
-                        parts = line.split()
-                        self._process_message(parts[0], parts[1:])
-
-                except socket.error as e:
-                    if self.running:  # Only log if we're still trying to run
-                        self.logger.error(f"Socket error while listening: {e}")
-                        # Attempt to reconnect
-                        self._attempt_reconnect()
-                except Exception as e:
-                    if self.running:
-                        self.logger.error(f"Error while listening for messages: {e}")
-                        self._attempt_reconnect()
-
+                data = self.socket.recv(1024)
+                if not data:
+                    self.logger.info("Server connection closed")
+                    self.connect(retry=True)
+                    continue
+                text = data.decode('utf-8', errors='replace')
+                for line in text.splitlines():
+                    self._process_message(line)
         listen_thread = threading.Thread(target=listen_loop)
         listen_thread.daemon = True
         listen_thread.start()
 
-    def _attempt_reconnect(self):
-        """Attempt to reconnect to the server"""
-        if self.reconnect_attempts < self.max_reconnect_attempts:
-            self.reconnect_attempts += 1
-            self.logger.info(f"Attempting to reconnect... ({self.reconnect_attempts}/{self.max_reconnect_attempts})")
-
-            time.sleep(self.reconnect_delay)
-
-            if self.connect():
-                self.reconnect_attempts = 0
-                self.logger.info("Reconnected successfully")
-
-    def _process_message(self, command: str, args: list):
+    def _process_message(self, line: str):
         """Process a message line from the server"""
+        parts = line.split()
+        if not parts:
+            return
+        command, args = parts[0], parts[1:]
         if command in self.message_handlers:
-            try:
-                handler = self.message_handlers[command]
-                handler(args)
-            except Exception as e:
-                self.logger.error(f"Error in message handler for {command}: {e}")
+            handler = self.message_handlers[command]
+            handler(args)
         else:
             self.logger.warning(f"Unknown command from server: {command}")
 
     def send_message(self, line: str):
         """Send a text line to the server"""
-        if not self.connected or not self.socket:
-            self.logger.error("Not connected to server")
-            return False
-
         try:
-            self.socket.send(f"{line}\n".encode('utf-8'))
+            print(f"...Sending: {line}")
+            nbytes = self.socket.send(f"{line}\n".encode('utf-8'))
+            if nbytes != len(line) + 1:
+                self.logger.error("Failed to send full message")
+                raise IOError("Failed to send full message")
             return True
         except Exception as e:
             self.logger.error(f"Failed to send message to server: {e}")
@@ -148,9 +126,6 @@ class TcpClient:
 
     def run(self):
         """Main run loop - connect and start listening"""
-        if not self.connect():
-            self.logger.error("Failed to connect to server")
-            return False
-
+        self.connect(retry=True)
         self.start_listening()
         return True
