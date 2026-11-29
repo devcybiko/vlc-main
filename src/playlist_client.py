@@ -4,6 +4,7 @@ VLC Playlist Client for Raspberry Pi
 Based on the requirements in GOALS.md
 """
 import argparse
+from asyncio import sleep
 import os
 import signal
 import sys
@@ -38,7 +39,7 @@ class VlcPlaylistClient(Application):
         video_name, secs_text = args
         secs = float(secs_text) + SYNC_DELAY
         self.logger.info(f"Sync command: {video_name} at {secs}s")
-        current_video = self.vlc_player.current_video
+        current_video = self.vlc_player.current_video()
         if not current_video or os.path.basename(current_video) != video_name:
             # Different video, start it from the given time
             self._start_video_by_name(video_name, start_time=secs)
@@ -56,12 +57,15 @@ class VlcPlaylistClient(Application):
 
     def _start_video_by_name(self, video_file, start_time: float = 0.0):
         """Start a video and track playback state; returns True on success"""
-        self.vlc_player.stop_video()
+        self.vlc_player.stop()
+        self.vlc_player.clear()
         self.playing = False
-        if self.vlc_player.start_video(video_file, start_time=start_time):
-            self.playing = True
-        else:
-            self.logger.error(f"Failed to start video: {video_file}")
+        self.vlc_player.enqueue(video_file)
+        time.sleep(0.1)
+        self.vlc_player.play()
+        time.sleep(0.1)
+        new_time = self.vlc_player.seek_to(start_time)
+        self.playing = True
         return self.playing
         
     def _start_client(self):
@@ -90,6 +94,8 @@ class VlcPlaylistClient(Application):
         # Register signal handlers for graceful shutdown
         signal.signal(signal.SIGTERM, self._signal_handler)
         signal.signal(signal.SIGINT, self._signal_handler)
+
+        self.vlc_player.start()
         self.running = True
             
     def stop(self):

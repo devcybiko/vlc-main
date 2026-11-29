@@ -4,7 +4,7 @@
     "video_directory": "/Users/greg/videos",
     "default_video": "default.mp4",
     "startup_time": "17:07",
-    "shutdown_time": "18:05"
+    "shutdown_time": "18:26"
   },
   "vlc": {
     "executable": "cvlc",
@@ -39,7 +39,7 @@
   },
   "server": {
     "tcp": {
-      "host": "vlc-00",
+      "host": "gregsm4mba.local",
       "port": 8080,
       "max_clients": 10
     }
