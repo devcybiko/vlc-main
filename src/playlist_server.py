@@ -86,11 +86,11 @@ class VlcPlaylist(Application):
             if self.schedule_manager.in_window():
                 # we should be playing playlist videos
                 current = self.vlc_player.current_video()
-                if current not in self.schedule_manager.videos:
+                if current not in self.config.schedule.videos:
                     # we aren't playing the right videos
                     self.vlc_player.stop()
                     self.vlc_player.clear()
-                    for video in self.schedule_manager.videos:
+                    for video in self.config.schedule.videos:
                         self.vlc_player.enqueue(video)
                     self.vlc_player.play()
                 else:
@@ -99,11 +99,11 @@ class VlcPlaylist(Application):
             else:
                 # play default video
                 current = self.vlc_player.current_video()
-                if current != self.schedule_manager.default_video:
+                if current != self.config.player.default_video:
                     # play default video
                     self.vlc_player.stop()
                     self.vlc_player.clear()
-                    self.vlc_player.enqueue(self.schedule_manager.default_video) 
+                    self.vlc_player.enqueue(self.config.player.default_video) 
                     self.vlc_player.play()
                 else:
                     # already playing default
