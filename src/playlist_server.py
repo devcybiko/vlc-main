@@ -58,9 +58,9 @@ class VlcPlaylist(Application):
 
     def _broadcast_sync(self, secs: float):
         """Send "sync <video name> <secs.nn>" to all connected clients"""
-        if self.schedule_manager.is_default():
-            print("... skipping Brodacast sync because default video is playing")
-            return
+        # if self.schedule_manager.is_default():
+        #     print("... skipping Brodacast sync because default video is playing")
+        #     return
         print(f"Broadcasting sync: {secs}")
         video = self.vlc_player.current_video
         if not video:

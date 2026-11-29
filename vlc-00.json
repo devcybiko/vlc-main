@@ -1,0 +1,51 @@
+{
+  "player": {
+    "name": "vlc-playlist-controller-server",
+    "video_directory": "/Users/greg/videos",
+    "default_video": "default.mp4",
+    "startup_time": "17:00",
+    "shutdown_time": "11:59"
+  },
+  "vlc": {
+    "executable": "cvlc",
+    "options": [
+      "--vout=drm_vout",
+      "--drm-vout-no-modeset",
+      "--aout=alsa",
+      "--alsa-audio-device=hdmi:CARD=vc4hdmi,DEV=0",
+      "--fullscreen",
+      "--play-and-exit"
+    ]
+  },
+  "mac_vlc": {
+    "executable": "/Applications/VLC.app/Contents/MacOS/VLC",
+    "options": [
+      "--aout=auhal",
+      "--auhal-audio-device=MacBook Air Speakers",
+      "--fullscreen",
+      "--play-and-exit"
+    ]
+  },
+  "schedule": {
+    "videos": [
+      "grinch.mp4",
+      "charlie-brown-thanksgiving.mp4",
+      "charlie-brown-xmas.mp4"
+    ],
+    "start": "17:00",
+    "end": "21:00",
+    "sync_secs": 15,
+    "sync_delta": 1
+  },
+  "server": {
+    "tcp": {
+      "host": "vlc-00",
+      "port": 8080,
+      "max_clients": 10
+    }
+  },
+  "client": {
+    "max_reconnect_attempts": 0,
+    "reconnect_delay_secs": 5
+  }
+}
