@@ -12,6 +12,7 @@ import time
 
 from glslib import Application
 from vlc_player import VlcPlayer
+from scheduler import ScheduleManager
 from tcp_client import TcpClient
 
 SYNC_DELAY = 1
@@ -23,11 +24,14 @@ class VlcPlaylistClient(Application):
         vlc_config = self.config.vlc
         if self.args.mac:
             vlc_config = self.config.mac_vlc
-        self.vlc_player = VlcPlayer(self.config.player.video_directory, vlc_config)
+        self.vlc_player = VlcPlayer(self.config.player.video_directory, vlc_config, vlc_kill=not self.args.no_kill)
+        self.schedule_manager = ScheduleManager(self.config)
         self.running = False
         self.tcp_client = None
         self.playing = False
-        
+        self.startup_time = self.schedule_manager.parse_hhmm(self.config.player.startup_time)
+        self.shutdown_time = self.schedule_manager.parse_hhmm(self.config.player.shutdown_time)
+
     def _arg_parse(self, parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
         """Add custom arguments for the VLC client"""
         super()._arg_parse(parser)
@@ -40,7 +44,7 @@ class VlcPlaylistClient(Application):
         video_name, secs_text = args
         secs = float(secs_text) + SYNC_DELAY
         self.logger.info(f"Sync command: {video_name} at {secs}s")
-        current_video = self.vlc_player.current_video()()
+        current_video = self.vlc_player.current_video()
         if not current_video or os.path.basename(current_video) != video_name:
             # Different video, start it from the given time
             self._start_video_by_name(video_name, start_time=secs)
@@ -111,6 +115,9 @@ class VlcPlaylistClient(Application):
         self.start()
         try:
             while self.running:
+                if not self.schedule_manager.in_window(self.startup_time, self.shutdown_time):
+                    self.vlc_player.stop()
+                    self.vlc_player.clear()
                 # wait for TcpClient messages
                 time.sleep(1)
                 continue
