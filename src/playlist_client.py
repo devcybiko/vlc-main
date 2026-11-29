@@ -32,6 +32,7 @@ class VlcPlaylistClient(Application):
         """Add custom arguments for the VLC client"""
         super()._arg_parse(parser)
         parser.add_argument("--mac", action="store_true", help="use the mac definition of vlc")
+        parser.add_argument("--no-kill", action="store_true", help="don't kill vlc")
         return parser
         
     def _handle_sync_command(self, args):
@@ -39,7 +40,7 @@ class VlcPlaylistClient(Application):
         video_name, secs_text = args
         secs = float(secs_text) + SYNC_DELAY
         self.logger.info(f"Sync command: {video_name} at {secs}s")
-        current_video = self.vlc_player.current_video()
+        current_video = self.vlc_player.current_video()()
         if not current_video or os.path.basename(current_video) != video_name:
             # Different video, start it from the given time
             self._start_video_by_name(video_name, start_time=secs)

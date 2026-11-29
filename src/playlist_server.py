@@ -23,7 +23,7 @@ class VlcPlaylist(Application):
         vlc_config = self.config.vlc
         if self.args.mac:
             vlc_config = self.config.mac_vlc
-        self.vlc_player = VlcPlayer(self.config.player.video_directory, vlc_config)
+        self.vlc_player = VlcPlayer(self.config.player.video_directory, vlc_config, vlc_kill=not self.args.no_kill)
         self.schedule_manager = ScheduleManager(self.config)
         self.running = False
         self.tcp_server = None
@@ -35,6 +35,7 @@ class VlcPlaylist(Application):
         """Add custom arguments for the VLC server"""
         super()._arg_parse(parser)
         parser.add_argument("--mac", action="store_true", help="Use Mac VLC")
+        parser.add_argument("--no-kill", action="store_true", help="Don't kill VLC")
         return parser
         
     def _handle_client_identify(self, args, client_socket):

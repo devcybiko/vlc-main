@@ -15,7 +15,7 @@ class VlcPlayer:
     TELNET_PORT = 1127
     TELNET_PASSWORD="password"
 
-    def __init__(self, video_directory: str, config: DefaultMunch):
+    def __init__(self, video_directory: str, config: DefaultMunch, vlc_kill: bool = True):
         self._video_dir = video_directory
         self._config = config
         self.process = None
@@ -23,8 +23,9 @@ class VlcPlayer:
         self.sock = None
         self.buffer = ""
         # run "killall vlc" to stop any existing instances
-        subprocess.run(["killall", "vlc"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        subprocess.run(["killall", "VLC"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if vlc_kill:
+            subprocess.run(["killall", "vlc"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["killall", "VLC"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     @staticmethod
     def _telnet_options() -> List[str]:
