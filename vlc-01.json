@@ -14,7 +14,6 @@
       "--aout=alsa",
       "--alsa-audio-device=hdmi:CARD=vc4hdmi,DEV=0",
       "--fullscreen",
-      "--play-and-exit"
     ]
   },
   "mac_vlc": {
